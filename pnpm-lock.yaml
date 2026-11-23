@@ -1986,6 +1986,9 @@ importers:
       '@canton-network/core-signing-lib':
         specifier: 'workspace:'
         version: link:../signing-lib
+      '@canton-network/core-tx-hashing':
+        specifier: 'workspace:'
+        version: link:../tx-hashing
       '@canton-network/core-wallet-auth':
         specifier: 'workspace:'
         version: link:../wallet-auth
@@ -2474,6 +2477,9 @@ importers:
 
   examples/ping:
     dependencies:
+      '@canton-network/core-tx-hashing':
+        specifier: 'workspace:'
+        version: link:../../core/tx-hashing
       '@canton-network/core-tx-visualizer':
         specifier: 'workspace:'
         version: link:../../core/tx-visualizer

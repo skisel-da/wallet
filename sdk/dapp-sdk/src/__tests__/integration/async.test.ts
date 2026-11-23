@@ -548,9 +548,18 @@ describe('dApp SDK - async', () => {
     })
 
     describe('signMessage', () => {
-        const params: SignMessageParams = {
-            message: 'integration-sign-payload',
-        }
+        // A text message, and the typed payloads of signingPayloadKind
+        const signMessageCases: [string, SignMessageParams][] = [
+            ['a text message', { message: 'integration-sign-payload' }],
+            [
+                'a prepared transaction with its hashing scheme',
+                {
+                    message: 'cHJlcGFyZWQ=',
+                    signingPayloadKind: 'canton-prepared-transaction',
+                    hashingSchemeVersion: 'HASHING_SCHEME_VERSION_V3',
+                },
+            ],
+        ]
 
         async function waitForMessageSignatureListener(
             provider: Provider<DappRpcTypes>,
@@ -568,35 +577,38 @@ describe('dApp SDK - async', () => {
             )
         }
 
-        it('sends http request with params and waits for messageSignature event', async () => {
-            const { sdk } = await createIntegrationSdk()
-            await sdk.connect()
-            const provider = sdk.getConnectedProvider()!
-            const fetchSpy = spyOnFetch()
+        it.each(signMessageCases)(
+            'sends %s as an http request and waits for messageSignature event',
+            async (_, params) => {
+                const { sdk } = await createIntegrationSdk()
+                await sdk.connect()
+                const provider = sdk.getConnectedProvider()!
+                const fetchSpy = spyOnFetch()
 
-            const baseline = listenerCount(provider, 'messageSignature')
+                const baseline = listenerCount(provider, 'messageSignature')
 
-            const waitPromise = sdk.signMessage(params)
-            await waitForMessageSignatureListener(provider, baseline)
+                const waitPromise = sdk.signMessage(params)
+                await waitForMessageSignatureListener(provider, baseline)
 
-            const calls = rpcCalls(fetchSpy)
-            const call = findRpcCallFor(calls, 'signMessage')
-            assertRpcCallShape(call, 'signMessage', {
-                params,
-                authenticated: true,
-            })
+                const calls = rpcCalls(fetchSpy)
+                const call = findRpcCallFor(calls, 'signMessage')
+                assertRpcCallShape(call, 'signMessage', {
+                    params,
+                    authenticated: true,
+                })
 
-            await pushMockSseEvent('messageSignature', {
-                messageId: SIGN_MESSAGE_ID,
-                signature: 'signature123',
-            })
-            await waitPromise
+                await pushMockSseEvent('messageSignature', {
+                    messageId: SIGN_MESSAGE_ID,
+                    signature: 'signature123',
+                })
+                await waitPromise
 
-            await expect(waitPromise).resolves.toEqual({
-                signature: 'signature123',
-            })
-            await sdk.disconnect()
-        })
+                await expect(waitPromise).resolves.toEqual({
+                    signature: 'signature123',
+                })
+                await sdk.disconnect()
+            }
+        )
     })
 
     describe('prepareExecute', () => {

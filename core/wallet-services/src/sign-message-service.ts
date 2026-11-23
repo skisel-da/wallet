@@ -7,6 +7,7 @@ import {
     SIGN_MESSAGE_CAPABLE_SIGNING_PROVIDERS,
     type SigningProvider,
 } from '@canton-network/core-signing-lib'
+import { hashPreparedTransaction } from '@canton-network/core-tx-hashing'
 import type { AuthContext } from '@canton-network/core-wallet-auth'
 import type { MessageSignatureEvent } from '@canton-network/core-wallet-dapp-rpc-client'
 import type {
@@ -23,14 +24,15 @@ import type {
 } from '@canton-network/core-wallet-user-rpc-client'
 
 import type { Notifier } from './notification/index.ts'
-import type { SigningDrivers } from './types.ts'
+import type { HASHING_SCHEME_VERSION, SigningDrivers } from './types.ts'
 import { getSigningController } from './utils.ts'
 
 export class SignMessageService {
     constructor(
         private store: Store,
         private signingDrivers: SigningDrivers = {},
-        private notifier: Notifier
+        private notifier: Notifier,
+        private hashingSchemeVersion: HASHING_SCHEME_VERSION = 'HASHING_SCHEME_VERSION_V2'
     ) {}
 
     private async requireMessage(
@@ -61,6 +63,7 @@ export class SignMessageService {
             publicKey: message.publicKey,
             createdAt: message.createdAt.toISOString(),
             message: message.message,
+            ...(message.signingPayloadKind && { signingPayloadKind: message.signingPayloadKind }),
             ...(message.origin !== null && { origin: message.origin }),
             ...(message.signedAt && {
                 signedAt: message.signedAt.toISOString(),
@@ -185,6 +188,7 @@ export class SignMessageService {
             )
         }
         if (
+            !pending.signingPayloadKind &&
             !SIGN_MESSAGE_CAPABLE_SIGNING_PROVIDERS.includes(
                 wallet.signingProviderId as SigningProvider
             )
@@ -207,11 +211,28 @@ export class SignMessageService {
             )
         }
 
-        const result = await driver.signMessage({
-            message: pending.message,
-            keyIdentifier: { publicKey: wallet.publicKey },
-            internalTxId: pending.id,
-        })
+        let result
+        if (pending.signingPayloadKind) {
+            const txHash = await this.hashTypedMessage(pending).catch(
+                (error: unknown) =>
+                    emitFailedAndPersist(
+                        errorCodes.rpc.invalidParams,
+                        error instanceof Error ? error.message : String(error)
+                    )
+            )
+            result = await driver.signTransaction({
+                tx: pending.message,
+                txHash,
+                keyIdentifier: { publicKey: wallet.publicKey },
+                internalTxId: pending.id,
+            })
+        } else {
+            result = await driver.signMessage({
+                message: pending.message,
+                keyIdentifier: { publicKey: wallet.publicKey },
+                internalTxId: pending.id,
+            })
+        }
 
         if (isRpcError(result)) {
             return await emitFailedAndPersist(
@@ -289,6 +310,23 @@ export class SignMessageService {
             errorCodes.rpc.internal,
             `Signing provider returned status: ${result.status} without a txId`
         )
+    }
+
+    private async hashTypedMessage(pending: MessageRaw): Promise<string> {
+        switch (pending.signingPayloadKind) {
+            case 'canton-prepared-transaction':
+                return (
+                    await hashPreparedTransaction(pending.message, {
+                        hashingScheme:
+                            pending.hashingSchemeVersion ??
+                            this.hashingSchemeVersion,
+                    })
+                ).toBase64()
+            default:
+                throw new Error(
+                    `Unsupported signing payload kind: ${pending.signingPayloadKind}`
+                )
+        }
     }
 
     public async refreshMessage(

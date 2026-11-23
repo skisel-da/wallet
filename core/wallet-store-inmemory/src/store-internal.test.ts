@@ -1292,6 +1292,35 @@ implementations.forEach(([name, StoreImpl]) => {
             expect(await store.listMessageRaws('regular')).toHaveLength(0)
         })
 
+        test('should keep a typed message, its signingPayloadKind and its hashing scheme', async () => {
+            const message: MessageRaw = {
+                id: 'msg-prepared',
+                kind: 'regular',
+                status: 'pending',
+                userId: authContextMock.userId,
+                partyId: 'party1',
+                publicKey: 'pk',
+                message: 'cHJlcGFyZWQ=',
+                signingPayloadKind: 'canton-prepared-transaction',
+                hashingSchemeVersion: 'HASHING_SCHEME_VERSION_V3',
+                origin: null,
+                createdAt: new Date('2026-01-01T00:00:00.000Z'),
+            }
+
+            await store.setMessageRaw(message)
+            await store.setMessageRawStatus('msg-prepared', 'signed', {
+                signature: 'sig',
+            })
+
+            const stored = await store.getMessageRaw('msg-prepared')
+            expect(stored?.message).toBe('cHJlcGFyZWQ=')
+            expect(stored?.signingPayloadKind).toBe('canton-prepared-transaction')
+            expect(stored?.hashingSchemeVersion).toBe(
+                'HASHING_SCHEME_VERSION_V3'
+            )
+            expect(stored?.signature).toBe('sig')
+        })
+
         test('should list only message signing requests of the requested kind', async () => {
             const base: MessageRaw = {
                 id: 'msg-1',

@@ -655,6 +655,46 @@ export class WalletGateway {
         })
     }
 
+    /**
+     * Approves the message the dApp asked to sign with signMessage, on the
+     * wallet's sign-message page. `review` sees the page before approving.
+     */
+    async approveSignMessage(
+        start: () => Promise<void>,
+        opts?: {
+            waitForClose?: boolean
+            review?: (signMessagePage: Page) => Promise<void>
+        }
+    ): Promise<{ messageId: string }> {
+        return test.step('wallet gateway: approve the message to sign', async () => {
+            await start()
+
+            const popupPage = await this.page()
+            await popupPage.waitForURL(/\/sign-message\//)
+            const approveButton = popupPage.getByRole('button', {
+                name: 'Approve',
+            })
+            await expect(
+                approveButton,
+                'the wallet should show an approval button for the message to sign'
+            ).toBeVisible()
+
+            const messageId = new URL(popupPage.url()).searchParams.get(
+                'messageId'
+            )
+            if (!messageId)
+                throw new Error('Sign-message popup has no messageId in URL')
+
+            await opts?.review?.(popupPage)
+            await approveButton.click()
+
+            if (opts?.waitForClose !== false) {
+                await this.waitForPopupToCloseAfterAction(popupPage)
+            }
+            return { messageId }
+        })
+    }
+
     async executeSignedTransaction(opts?: {
         waitForClose?: boolean
     }): Promise<void> {

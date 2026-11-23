@@ -26,7 +26,8 @@ function App() {
     const { status, statusEvent } = useStatus()
 
     const accounts = useAccounts(connectResult)
-    const primaryParty = accounts?.find((w) => w.primary)?.partyId
+    const primaryWallet = accounts?.find((w) => w.primary)
+    const primaryParty = primaryWallet?.partyId
 
     const [ledgerApiVersion, setLedgerApiVersion] = useState<string>()
 
@@ -252,7 +253,10 @@ function App() {
                             display: activeTab === 'signing' ? 'block' : 'none',
                         }}
                     >
-                        <Signing connectResult={connectResult} />
+                        <Signing
+                            connectResult={connectResult}
+                            primaryWallet={primaryWallet}
+                        />
                     </div>
                 </div>
             </div>

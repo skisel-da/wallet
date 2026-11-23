@@ -567,6 +567,18 @@ describe('dApp SDK - sync', () => {
 
     describe('signMessage', () => {
         const params: SignMessageParams = { message: 'sync-sign-payload' }
+        // A text message, and the typed payloads of signingPayloadKind
+        const signMessageCases: [string, SignMessageParams][] = [
+            ['a text message', params],
+            [
+                'a prepared transaction with its hashing scheme',
+                {
+                    message: 'cHJlcGFyZWQ=',
+                    signingPayloadKind: 'canton-prepared-transaction',
+                    hashingSchemeVersion: 'HASHING_SCHEME_VERSION_V3',
+                },
+            ],
+        ]
 
         // TODO make it sdk.signMessage(params) once it's added to SDK
         it.skip('delegates to provider.request', async () => {
@@ -585,23 +597,26 @@ describe('dApp SDK - sync', () => {
             await sdk.disconnect()
         })
 
-        it('emits a SPLICE_WALLET_REQUEST with method `signMessage` and params', async () => {
-            const sdk = await createIntegrationSdk()
-            await sdk.connect()
-            const provider = sdk.getConnectedProvider()!
+        it.each(signMessageCases)(
+            'emits a SPLICE_WALLET_REQUEST with method `signMessage` and %s',
+            async (_, params) => {
+                const sdk = await createIntegrationSdk()
+                await sdk.connect()
+                const provider = sdk.getConnectedProvider()!
 
-            const { messages, stop } = captureSpliceMessages()
-            try {
-                await provider.request({ method: 'signMessage', params })
-            } finally {
-                stop()
+                const { messages, stop } = captureSpliceMessages()
+                try {
+                    await provider.request({ method: 'signMessage', params })
+                } finally {
+                    stop()
+                }
+
+                const req = findRequestFor(messages, 'signMessage')
+                assertRequestShape(req, 'signMessage', params)
+
+                await sdk.disconnect()
             }
-
-            const req = findRequestFor(messages, 'signMessage')
-            assertRequestShape(req, 'signMessage', params)
-
-            await sdk.disconnect()
-        })
+        )
     })
 
     describe('prepareExecute', () => {

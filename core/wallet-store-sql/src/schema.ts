@@ -17,6 +17,8 @@ import {
     UserLevelRight,
     type MessageRaw,
     type MessageRawKind,
+    type MessageHashingSchemeVersion,
+    type SigningPayloadKind,
     type ApiKey,
 } from '@canton-network/core-wallet-store'
 
@@ -113,6 +115,8 @@ interface MessageRawTable {
     partyId: string
     publicKey: string
     message: string
+    signingPayloadKind: string | null
+    hashingSchemeVersion: string | null
     origin: string | null
     userId: UserId
     networkId: string
@@ -448,6 +452,8 @@ export const fromMessageRaw = (
         partyId: message.partyId,
         publicKey: message.publicKey,
         message: message.message,
+        signingPayloadKind: message.signingPayloadKind ?? null,
+        hashingSchemeVersion: message.hashingSchemeVersion ?? null,
         origin: message.origin || null,
         networkId,
         createdAt: message.createdAt.toISOString(),
@@ -469,6 +475,15 @@ export const toMessageRaw = (table: MessageRawTable): MessageRaw => {
         message: table.message,
         origin: table.origin || null,
         createdAt: new Date(table.createdAt),
+    }
+
+    if (table.signingPayloadKind) {
+        result.signingPayloadKind = table.signingPayloadKind as SigningPayloadKind
+    }
+
+    if (table.hashingSchemeVersion) {
+        result.hashingSchemeVersion =
+            table.hashingSchemeVersion as MessageHashingSchemeVersion
     }
 
     if (table.signedAt) {
