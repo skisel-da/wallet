@@ -1566,7 +1566,7 @@ implementations.forEach(([name, StoreImpl]) => {
             expect(await store.getMessageRaw('msg-1')).toBeUndefined()
         })
 
-        test('should round-trip a typed message, its signingPayloadKind and its hashing scheme', async () => {
+        test('should round-trip typed messages, their signingPayloadKind and hashing scheme', async () => {
             const store = new StoreImpl(db, authContextMock)
             await store.addIdp(idp)
             await store.addNetwork(network)
@@ -1577,6 +1577,18 @@ implementations.forEach(([name, StoreImpl]) => {
                 accessToken: 'test-access-token',
             })
 
+            await store.setMessageRaw({
+                id: 'msg-topology',
+                kind: 'regular',
+                status: 'pending',
+                userId: authContextMock.userId,
+                partyId: 'party-msg',
+                publicKey: 'publicKey',
+                message: ['dHgw', 'dHgx'],
+                signingPayloadKind: 'canton-topology-transactions',
+                origin: null,
+                createdAt: new Date('2026-03-01T10:00:00.000Z'),
+            })
             await store.setMessageRaw({
                 id: 'msg-prepared',
                 kind: 'regular',
@@ -1590,9 +1602,14 @@ implementations.forEach(([name, StoreImpl]) => {
                 origin: null,
                 createdAt: new Date('2026-03-01T10:00:00.000Z'),
             })
-            await store.setMessageRawStatus('msg-prepared', 'signed', {
+            await store.setMessageRawStatus('msg-topology', 'signed', {
                 signature: 'signature-bytes',
             })
+
+            const topology = await store.getMessageRaw('msg-topology')
+            expect(topology?.message).toEqual(['dHgw', 'dHgx'])
+            expect(topology?.signingPayloadKind).toBe('canton-topology-transactions')
+            expect(topology?.signature).toBe('signature-bytes')
 
             const prepared = await store.getMessageRaw('msg-prepared')
             expect(prepared?.message).toBe('cHJlcGFyZWQ=')
@@ -1600,7 +1617,6 @@ implementations.forEach(([name, StoreImpl]) => {
             expect(prepared?.hashingSchemeVersion).toBe(
                 'HASHING_SCHEME_VERSION_V3'
             )
-            expect(prepared?.signature).toBe('signature-bytes')
         })
 
         test('should keep externalTxId across status updates and persist failureReason', async () => {

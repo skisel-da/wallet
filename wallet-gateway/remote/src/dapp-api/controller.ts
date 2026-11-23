@@ -10,7 +10,10 @@ import {
     isValidPostEndpoint,
 } from '@canton-network/core-ledger-client'
 import { providerErrors, rpcErrors } from '@canton-network/core-rpc-errors'
-import { decodePreparedTransaction } from '@canton-network/core-tx-visualizer'
+import {
+    decodePreparedTransaction,
+    decodeTopologyTransaction,
+} from '@canton-network/core-tx-visualizer'
 import {
     assertIsConnected,
     type AuthContext,
@@ -103,21 +106,56 @@ export const dappController = ({
     function validateSignMessageParams(params: SignMessageParams | undefined) {
         const message = params?.message
         const signingPayloadKind = params?.signingPayloadKind
-        if (!message) throw new Error('Message is required')
+        const entries = Array.isArray(message) ? message : [message]
+        if (
+            !message ||
+            entries.length === 0 ||
+            entries.some((entry) => !entry)
+        ) {
+            throw new Error('Message is required')
+        }
 
         switch (signingPayloadKind) {
             case undefined:
                 assertNoHashingSchemeVersion(params)
+                if (Array.isArray(message)) {
+                    throw rpcErrors.invalidParams(
+                        'A message without a signingPayloadKind must be a single string'
+                    )
+                }
                 return message
             case 'canton-prepared-transaction':
+                if (Array.isArray(message)) {
+                    throw rpcErrors.invalidParams(
+                        'canton-prepared-transaction expects a single prepared transaction'
+                    )
+                }
                 assertDecodes(
                     () => decodePreparedTransaction(message),
                     'a prepared transaction'
                 )
                 return message
+            case 'canton-topology-transactions':
+                if (params?.hashingSchemeVersion !== undefined) {
+                    throw rpcErrors.invalidParams(
+                        'hashingSchemeVersion only applies to canton-prepared-transaction'
+                    )
+                }
+                if (!Array.isArray(message)) {
+                    throw rpcErrors.invalidParams(
+                        'canton-topology-transactions expects an array of topology transactions'
+                    )
+                }
+                message.forEach((topologyTx, index) =>
+                    assertDecodes(
+                        () => decodeTopologyTransaction(topologyTx),
+                        `topology transaction ${index}`
+                    )
+                )
+                return message
             default:
                 throw rpcErrors.invalidParams(
-                    `Unsupported signingPayloadKind: ${signingPayloadKind}`
+                    `Unsupported signingPayloadKind: ${String(signingPayloadKind satisfies never)}`
                 )
         }
     }
@@ -564,9 +602,7 @@ export const dappController = ({
                 partyId: wallet.partyId,
                 publicKey: wallet.publicKey,
                 message,
-                ...(params.signingPayloadKind && {
-                    signingPayloadKind: params.signingPayloadKind,
-                }),
+                ...(params.signingPayloadKind && { signingPayloadKind: params.signingPayloadKind }),
                 ...(params.hashingSchemeVersion && {
                     hashingSchemeVersion: params.hashingSchemeVersion,
                 }),

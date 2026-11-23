@@ -451,7 +451,9 @@ export const fromMessageRaw = (
         userId: message.userId,
         partyId: message.partyId,
         publicKey: message.publicKey,
-        message: message.message,
+        message: Array.isArray(message.message)
+            ? JSON.stringify(message.message)
+            : message.message,
         signingPayloadKind: message.signingPayloadKind ?? null,
         hashingSchemeVersion: message.hashingSchemeVersion ?? null,
         origin: message.origin || null,
@@ -472,7 +474,10 @@ export const toMessageRaw = (table: MessageRawTable): MessageRaw => {
         userId: table.userId,
         partyId: table.partyId,
         publicKey: table.publicKey,
-        message: table.message,
+        message:
+            table.signingPayloadKind === 'canton-topology-transactions'
+                ? (JSON.parse(table.message) as string[])
+                : table.message,
         origin: table.origin || null,
         createdAt: new Date(table.createdAt),
     }

@@ -7,7 +7,10 @@ import {
     SIGN_MESSAGE_CAPABLE_SIGNING_PROVIDERS,
     type SigningProvider,
 } from '@canton-network/core-signing-lib'
-import { hashPreparedTransaction } from '@canton-network/core-tx-hashing'
+import {
+    computeTopologyMultiHash,
+    hashPreparedTransaction,
+} from '@canton-network/core-tx-hashing'
 import type { AuthContext } from '@canton-network/core-wallet-auth'
 import type { MessageSignatureEvent } from '@canton-network/core-wallet-dapp-rpc-client'
 import type {
@@ -167,7 +170,11 @@ export class SignMessageService {
             throw new Error(details)
         }
 
-        if (!pending.message) {
+        if (
+            Array.isArray(pending.message)
+                ? pending.message.length === 0
+                : !pending.message
+        ) {
             return await emitFailedAndPersist(
                 errorCodes.rpc.invalidParams,
                 `Message request ${pending.id} has an empty message.`
@@ -221,14 +228,17 @@ export class SignMessageService {
                     )
             )
             result = await driver.signTransaction({
-                tx: pending.message,
+                tx:
+                    pending.signingPayloadKind === 'canton-prepared-transaction'
+                        ? (pending.message as string)
+                        : '',
                 txHash,
                 keyIdentifier: { publicKey: wallet.publicKey },
                 internalTxId: pending.id,
             })
         } else {
             result = await driver.signMessage({
-                message: pending.message,
+                message: pending.message as string,
                 keyIdentifier: { publicKey: wallet.publicKey },
                 internalTxId: pending.id,
             })
@@ -316,12 +326,14 @@ export class SignMessageService {
         switch (pending.signingPayloadKind) {
             case 'canton-prepared-transaction':
                 return (
-                    await hashPreparedTransaction(pending.message, {
+                    await hashPreparedTransaction(pending.message as string, {
                         hashingScheme:
                             pending.hashingSchemeVersion ??
                             this.hashingSchemeVersion,
                     })
                 ).toBase64()
+            case 'canton-topology-transactions':
+                return computeTopologyMultiHash(pending.message as string[])
             default:
                 throw new Error(
                     `Unsupported signing payload kind: ${pending.signingPayloadKind}`

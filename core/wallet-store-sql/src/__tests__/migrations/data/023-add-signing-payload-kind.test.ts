@@ -65,9 +65,8 @@ forEachDialect('migration 023 - signing payload kind', ({ getDb }) => {
             status: 'pending',
             partyId: 'party::2',
             publicKey: 'pk-2',
-            message: 'cHJlcGFyZWQ=',
-            signingPayloadKind: 'canton-prepared-transaction',
-            hashingSchemeVersion: 'HASHING_SCHEME_VERSION_V3',
+            message: '["dHgw","dHgx"]',
+            signingPayloadKind: 'canton-topology-transactions',
             userId: 'user1',
             networkId: 'net1',
             createdAt: '2026-05-08T13:00:00.000Z',
@@ -84,7 +83,7 @@ forEachDialect('migration 023 - signing payload kind', ({ getDb }) => {
         expect(rows.rows).toHaveLength(1)
         expect(rows.rows[0]).toMatchObject({
             id: 'msg-2',
-            message: 'cHJlcGFyZWQ=',
+            message: '["dHgw","dHgx"]',
         })
         expect(rows.rows[0]).not.toHaveProperty('signingPayloadKind')
         expect(rows.rows[0]).not.toHaveProperty('hashingSchemeVersion')
