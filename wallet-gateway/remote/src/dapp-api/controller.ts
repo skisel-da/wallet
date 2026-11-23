@@ -10,6 +10,7 @@ import {
     isValidPostEndpoint,
 } from '@canton-network/core-ledger-client'
 import { providerErrors, rpcErrors } from '@canton-network/core-rpc-errors'
+import { decodePreparedTransaction } from '@canton-network/core-tx-visualizer'
 import {
     assertIsConnected,
     type AuthContext,
@@ -74,21 +75,51 @@ export const dappController = ({
 }: DappControllerOptions) => {
     const logger = _logger.child({ component: 'dapp-controller' })
 
-    function validateSignMessageParams(params: SignMessageParams | undefined) {
-        const message = params?.message
-        const signingPayloadKind = params?.signingPayloadKind
-        if (!message) throw new Error('Message is required')
-        if (signingPayloadKind !== undefined) {
-            throw rpcErrors.invalidParams(
-                `Unsupported signingPayloadKind: ${signingPayloadKind}`
-            )
+    function assertDecodes(decode: () => unknown, description: string): void {
+        try {
+            decode()
+        } catch (error) {
+            throw rpcErrors.invalidParams({
+                message: `Message does not decode as ${description}`,
+                data: {
+                    cause:
+                        error instanceof Error ? error.message : String(error),
+                },
+            })
         }
+    }
+
+    // A hashing scheme belongs to a prepared transaction, and to nothing else
+    function assertNoHashingSchemeVersion(
+        params: SignMessageParams | undefined
+    ): void {
         if (params?.hashingSchemeVersion !== undefined) {
             throw rpcErrors.invalidParams(
                 'hashingSchemeVersion needs a signingPayloadKind of canton-prepared-transaction'
             )
         }
-        return message
+    }
+
+    function validateSignMessageParams(params: SignMessageParams | undefined) {
+        const message = params?.message
+        const signingPayloadKind = params?.signingPayloadKind
+        if (!message) throw new Error('Message is required')
+
+        switch (signingPayloadKind) {
+            case undefined:
+                assertNoHashingSchemeVersion(params)
+                return message
+            case 'canton-prepared-transaction':
+                assertDecodes(
+                    () => decodePreparedTransaction(message),
+                    'a prepared transaction'
+                )
+                return message
+            default:
+                throw rpcErrors.invalidParams(
+                    `Unsupported signingPayloadKind: ${signingPayloadKind}`
+                )
+        }
     }
 
     function assertActAsPartiesBelongToUser(
@@ -533,6 +564,12 @@ export const dappController = ({
                 partyId: wallet.partyId,
                 publicKey: wallet.publicKey,
                 message,
+                ...(params.signingPayloadKind && {
+                    signingPayloadKind: params.signingPayloadKind,
+                }),
+                ...(params.hashingSchemeVersion && {
+                    hashingSchemeVersion: params.hashingSchemeVersion,
+                }),
                 origin: origin || null,
                 createdAt: new Date(),
             })

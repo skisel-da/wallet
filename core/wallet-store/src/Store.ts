@@ -145,6 +145,14 @@ export interface ListTransactionsOptions {
 
 export type MessageRawKind = 'regular' | 'self-issued-token'
 
+export type SigningPayloadKind = 'canton-prepared-transaction'
+
+/** The hashing scheme a prepared transaction was hashed under, as a prepare response names it */
+export type MessageHashingSchemeVersion =
+    | 'HASHING_SCHEME_VERSION_V2'
+    | 'HASHING_SCHEME_VERSION_V3'
+    | 'HASHING_SCHEME_VERSION_V4'
+
 export interface MessageRaw {
     id: string
     kind: MessageRawKind
@@ -153,6 +161,8 @@ export interface MessageRaw {
     partyId: PartyId
     publicKey: string
     message: string
+    signingPayloadKind?: SigningPayloadKind
+    hashingSchemeVersion?: MessageHashingSchemeVersion
     origin: string | null
     createdAt: Date
     signedAt?: Date
