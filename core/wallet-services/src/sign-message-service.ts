@@ -7,7 +7,10 @@ import {
     SIGN_MESSAGE_CAPABLE_SIGNING_PROVIDERS,
     type SigningProvider,
 } from '@canton-network/core-signing-lib'
-import { hashPreparedTransaction } from '@canton-network/core-tx-hashing'
+import {
+    hashCantonTypedData,
+    hashPreparedTransaction,
+} from '@canton-network/core-tx-hashing'
 import type { AuthContext } from '@canton-network/core-wallet-auth'
 import type { MessageSignatureEvent } from '@canton-network/core-wallet-dapp-rpc-client'
 import type {
@@ -63,7 +66,9 @@ export class SignMessageService {
             publicKey: message.publicKey,
             createdAt: message.createdAt.toISOString(),
             message: message.message,
-            ...(message.signingPayloadKind && { signingPayloadKind: message.signingPayloadKind }),
+            ...(message.signingPayloadKind && {
+                signingPayloadKind: message.signingPayloadKind,
+            }),
             ...(message.origin !== null && { origin: message.origin }),
             ...(message.signedAt && {
                 signedAt: message.signedAt.toISOString(),
@@ -221,14 +226,14 @@ export class SignMessageService {
                     )
             )
             result = await driver.signTransaction({
-                tx: pending.message,
+                tx: typeof pending.message === 'string' ? pending.message : '',
                 txHash,
                 keyIdentifier: { publicKey: wallet.publicKey },
                 internalTxId: pending.id,
             })
         } else {
             result = await driver.signMessage({
-                message: pending.message,
+                message: pending.message as string,
                 keyIdentifier: { publicKey: wallet.publicKey },
                 internalTxId: pending.id,
             })
@@ -316,12 +321,18 @@ export class SignMessageService {
         switch (pending.signingPayloadKind) {
             case 'canton-prepared-transaction':
                 return (
-                    await hashPreparedTransaction(pending.message, {
+                    await hashPreparedTransaction(pending.message as string, {
                         hashingScheme:
                             pending.hashingSchemeVersion ??
                             this.hashingSchemeVersion,
                     })
                 ).toBase64()
+            case 'eip712':
+                // Signed under the operation's own Canton rule, never EIP-712's digest
+                if (typeof pending.message === 'string') {
+                    throw new Error('eip712 needs typed data')
+                }
+                return hashCantonTypedData(pending.message)
             default:
                 throw new Error(
                     `Unsupported signing payload kind: ${pending.signingPayloadKind}`

@@ -16,6 +16,7 @@ import {
     PartyLevelRight,
     UserLevelRight,
     type MessageRaw,
+    type MessageTypedData,
     type MessageRawKind,
     type MessageHashingSchemeVersion,
     type SigningPayloadKind,
@@ -451,7 +452,10 @@ export const fromMessageRaw = (
         userId: message.userId,
         partyId: message.partyId,
         publicKey: message.publicKey,
-        message: message.message,
+        message:
+            typeof message.message === 'string'
+                ? message.message
+                : JSON.stringify(message.message),
         signingPayloadKind: message.signingPayloadKind ?? null,
         hashingSchemeVersion: message.hashingSchemeVersion ?? null,
         origin: message.origin || null,
@@ -472,13 +476,17 @@ export const toMessageRaw = (table: MessageRawTable): MessageRaw => {
         userId: table.userId,
         partyId: table.partyId,
         publicKey: table.publicKey,
-        message: table.message,
+        message:
+            table.signingPayloadKind === 'eip712'
+                ? (JSON.parse(table.message) as MessageTypedData)
+                : table.message,
         origin: table.origin || null,
         createdAt: new Date(table.createdAt),
     }
 
     if (table.signingPayloadKind) {
-        result.signingPayloadKind = table.signingPayloadKind as SigningPayloadKind
+        result.signingPayloadKind =
+            table.signingPayloadKind as SigningPayloadKind
     }
 
     if (table.hashingSchemeVersion) {

@@ -5,7 +5,11 @@
 // without submitting anything, and checks the signature the way a dApp must:
 // over the hash the dApp computes itself, with the key of the party it expects.
 
-import { hashPreparedTransaction } from '@canton-network/core-tx-hashing'
+import {
+    cantonTopologyTransactionsTypedData,
+    hashCantonTypedData,
+    hashPreparedTransaction,
+} from '@canton-network/core-tx-hashing'
 import * as sdk from '@canton-network/dapp-sdk'
 
 import { createPingCommand } from '../commands/createPingCommand.ts'
@@ -23,6 +27,9 @@ export interface SignedWithoutSubmitting {
 
 const fromBase64 = (base64: string): Uint8Array<ArrayBuffer> =>
     Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
+
+const toBase64 = (bytes: Uint8Array): string =>
+    btoa(String.fromCharCode(...bytes))
 
 /** Verifies an Ed25519 signature over a hash, all base64 */
 async function verifySignature(
@@ -122,6 +129,58 @@ export async function signPreparedPing(
         'canton-prepared-transaction',
         hash,
         preparedTransactionHash,
+        signature,
+        wallet.publicKey
+    )
+}
+
+/**
+ * Generates the topology transactions that would onboard a new external
+ * party, and has the wallet sign them as typed data (eip712, the
+ * CantonTopologyTransactions operation): one signature over their Canton
+ * multi-hash, as an owner signs a topology change. Nothing is submitted.
+ */
+export async function signTopologyTransactions(
+    wallet: sdk.dappAPI.Wallet
+): Promise<SignedWithoutSubmitting> {
+    const { publicKey } = await crypto.subtle.generateKey(
+        { name: 'Ed25519' },
+        true,
+        ['sign', 'verify']
+    )
+    const generated = await sdk.ledgerApi({
+        requestMethod: 'post',
+        resource: '/v2/parties/external/generate-topology',
+        body: {
+            synchronizer: await connectedSynchronizerId(wallet.partyId),
+            partyHint: `co-signed-${Date.now()}`,
+            publicKey: {
+                format: 'CRYPTO_KEY_FORMAT_RAW',
+                keyData: toBase64(
+                    new Uint8Array(
+                        await crypto.subtle.exportKey('raw', publicKey)
+                    )
+                ),
+                keySpec: 'SIGNING_KEY_SPEC_EC_CURVE25519',
+            },
+            localParticipantObservationOnly: false,
+            confirmationThreshold: 1,
+            otherConfirmingParticipantUids: [],
+            observingParticipantUids: [],
+        },
+    })
+    const topologyTransactions = generated.topologyTransactions ?? []
+    const message = cantonTopologyTransactionsTypedData(topologyTransactions)
+
+    const { signature } = await sdk.dappSDK.signMessage({
+        message,
+        signingPayloadKind: 'eip712',
+    })
+
+    return result(
+        'eip712',
+        await hashCantonTypedData(message),
+        generated.multiHash,
         signature,
         wallet.publicKey
     )

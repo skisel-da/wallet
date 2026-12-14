@@ -311,13 +311,19 @@ describe('computePreparedTransactionHash', () => {
 
 it('exports only the public API', async () =>
     expect(Object.keys(await import('../index.ts')).sort()).toEqual([
+        'CANTON_EIP712_DOMAIN',
+        'CANTON_TOPOLOGY_TRANSACTIONS',
+        'CANTON_TOPOLOGY_TRANSACTIONS_TYPES',
         'Converter',
         'DEFAULT_LIMITS',
         'HashPurpose',
         'TxHashingError',
+        'cantonTopologyTransactionsTypedData',
         'computeMultiHashForTopology',
         'computePreparedTransactionHash',
         'computeSha256CantonHash',
         'computeTopologyMultiHash',
+        'hashCantonTypedData',
         'hashPreparedTransaction',
+        'topologyTransactionsFromTypedData',
     ]))

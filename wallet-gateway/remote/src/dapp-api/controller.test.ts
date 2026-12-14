@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { SigningProvider } from '@canton-network/core-signing-lib'
+import { cantonTopologyTransactionsTypedData } from '@canton-network/core-tx-hashing'
 import type { AuthContext, Idp } from '@canton-network/core-wallet-auth'
 import { NotificationService } from '@canton-network/core-wallet-services'
 import {
@@ -26,7 +27,7 @@ import {
 
 import type { KernelInfo } from '../config/Config.ts'
 import { dappController, type DappControllerDeps } from './controller.ts'
-import type { SignMessageParams } from './rpc-gen/typings.ts'
+import type { SignMessageParams, TypedData } from './rpc-gen/typings.ts'
 
 const ledgerMocks = vi.hoisted(() => ({
     getWithRetry: vi.fn(),
@@ -91,6 +92,10 @@ const kernelInfo: KernelInfo = {
 const dappUrl = 'https://dapp.api.example'
 const preparedTransaction =
     'Ct8ECgMyLjESATAasAQKATDCPqkECqYECgMyLjESQjAwOWE3N2MwMDg1YTcxYzk4YzI0YTZjNmVhN2FiOGE3YWU5MGQ3ZmMzMWJjMjFlMGY4NmJhYTgzMThmNjc0YjJjNhoMaGFzaC12ZWN0b3JzIlYKQDdhYzA2NTBlZjRkMzg2YTQyYmNiYzdmZTEyOWY0MTgwNmRhYTA0MDYzZmYwOTcwYTVhM2NkZDZmNGY4MjllNjgSC0hhc2hWZWN0b3JzGgVQbGFpbirAAXK9AQpWCkA3YWMwNjUwZWY0ZDM4NmE0MmJjYmM3ZmUxMjlmNDE4MDZkYWEwNDA2M2ZmMDk3MGE1YTNjZGQ2ZjRmODI5ZTY4EgtIYXNoVmVjdG9ycxoFUGxhaW4SYwoFb3duZXISWjpYaGFzaC12ZWN0b3JzLW93bmVyOjoxMjIwZWQzYjIxNzQ1NGJiNmRmNzE1MzlkODExOWQ2NzkyMTBlZjUyOGNhOGQzNjcxMTc3OWViMDlkNWQ3MzM3YjA5NTJYaGFzaC12ZWN0b3JzLW93bmVyOjoxMjIwZWQzYjIxNzQ1NGJiNmRmNzE1MzlkODExOWQ2NzkyMTBlZjUyOGNhOGQzNjcxMTc3OWViMDlkNWQ3MzM3YjA5NTpYaGFzaC12ZWN0b3JzLW93bmVyOjoxMjIwZWQzYjIxNzQ1NGJiNmRmNzE1MzlkODExOWQ2NzkyMTBlZjUyOGNhOGQzNjcxMTc3OWViMDlkNWQ3MzM3YjA5NSIiEiAgG/aBryCzULzqnIUtSxt6QhqaSPxEPec7P1A5OonL9RKGAhKAAQpYaGFzaC12ZWN0b3JzLW93bmVyOjoxMjIwZWQzYjIxNzQ1NGJiNmRmNzE1MzlkODExOWQ2NzkyMTBlZjUyOGNhOGQzNjcxMTc3OWViMDlkNWQ3MzM3YjA5NRIkMWRiOTE0Y2MtMjU5ZC00NmMwLWExYTAtNDk3YzJlOTcxYjJmGlJ3YWxsZXQ6OjEyMjBlN2IyM2VhNTJlYjVjNjcyZmIwYjFjZGJjOTE2OTIyZmZlZDNkZDc2NzZjMjIzYTYwNTY2NDMxNWUyZDQzZWRkOjozNS0wKiQ4MTY1MzI2NS01NmFhLTQzOGMtYjMxYS0yYzEwYTcwNzVhNmEw7+a/ivrTlwM='
+const topologyTransaction =
+    'CoQCCAEQARr9AUr6AQphZ29sZGVuLXZlY3Rvci0xNzg3OTE3ODM4Mzk2OjoxMjIwMThhZDRlODg4MzM2YzMzNWE1ZTI1MWM1YTY2NmM1Yzg1M2I4ZThmNjY1OTA2NTMyYWNhOWJjMzVhNzAwYzVlMBABGlYKUnBhcnRpY2lwYW50MTo6MTIyMGQ5ZmQwMTgyZjk0MDc0NWU4MDQ4MDljNGZjMDNlYTM2ZWM4NTA5ZTYzOGFiNzY3NzUwN2VmNjliMDlkODUwNGIQAjI7CjcQBBosMCowBQYDK2VwAyEAvW4WzV5napgjv6Gmm3NaWoUKH5p1P3GvTHLaXgwD4iMqAwEFBDABEAEQHg=='
+const topologyTypedData = () =>
+    cantonTopologyTransactionsTypedData([topologyTransaction]) as TypedData
 const userUrl = 'https://user.api.example'
 const origin = 'https://dapp.example'
 
@@ -758,23 +763,6 @@ describe('dappController', () => {
                 },
             ],
             [
-                'the eip712 signingPayloadKind',
-                {
-                    message: {
-                        types: {
-                            EIP712Domain: [{ name: 'name', type: 'string' }],
-                            CantonTopologyTransactions: [
-                                { name: 'transactions', type: 'bytes[]' },
-                            ],
-                        },
-                        primaryType: 'CantonTopologyTransactions',
-                        domain: { name: 'Canton' },
-                        message: { transactions: ['0x00'] },
-                    },
-                    signingPayloadKind: 'eip712',
-                },
-            ],
-            [
                 'an unknown signingPayloadKind',
                 { message: 'hello', signingPayloadKind: 'unknown' },
             ],
@@ -969,6 +957,19 @@ describe('dappController', () => {
             )
         })
 
+        it('rejects typed data as a prepared transaction', async () => {
+            const { controller, setMessageSpy } =
+                await createSignMessageController()
+
+            await expect(
+                controller.signMessage({
+                    message: topologyTypedData(),
+                    signingPayloadKind: 'canton-prepared-transaction',
+                })
+            ).rejects.toThrow('Typed data needs a signingPayloadKind of eip712')
+            expect(setMessageSpy).not.toHaveBeenCalled()
+        })
+
         it('rejects bytes that do not decode as a prepared transaction', async () => {
             const { controller, setMessageSpy } =
                 await createSignMessageController()
@@ -980,6 +981,100 @@ describe('dappController', () => {
                 })
             ).rejects.toThrow('does not decode as a prepared transaction')
             expect(setMessageSpy).not.toHaveBeenCalled()
+        })
+
+        it('stores CantonTopologyTransactions typed data with its signingPayloadKind', async () => {
+            mockRandomUUID.mockReturnValueOnce(uuid('message-id'))
+            const { controller, setMessageSpy } =
+                await createSignMessageController()
+            const message = topologyTypedData()
+
+            await controller.signMessage({
+                message,
+                signingPayloadKind: 'eip712',
+            })
+
+            expect(setMessageSpy).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    message,
+                    signingPayloadKind: 'eip712',
+                })
+            )
+        })
+
+        it.each<[string, (data: TypedData) => void, string]>([
+            [
+                'an unknown primaryType',
+                (data) => (data.primaryType = 'Mail'),
+                'Unsupported eip712 primaryType: Mail',
+            ],
+            [
+                'non-standard types',
+                (data) =>
+                    (data.types.EIP712Domain = [
+                        { name: 'name', type: 'string' },
+                    ]),
+                'does not decode as CantonTopologyTransactions typed data',
+            ],
+            [
+                'another domain',
+                (data) => (data.domain = { name: 'Ethereum', version: '1' }),
+                'does not decode as CantonTopologyTransactions typed data',
+            ],
+            [
+                'no transactions',
+                (data) => (data.message.transactions = []),
+                'does not decode as CantonTopologyTransactions typed data',
+            ],
+            [
+                'a transaction that is not a topology transaction',
+                (data) =>
+                    (data.message.transactions = [
+                        `0x${Buffer.from(preparedTransaction, 'base64').toString('hex')}`,
+                    ]),
+                'does not decode as CantonTopologyTransactions typed data',
+            ],
+        ])('rejects eip712 typed data with %s', async (_, mutate, error) => {
+            const { controller, setMessageSpy } =
+                await createSignMessageController()
+            const message = topologyTypedData()
+            mutate(message)
+
+            await expect(
+                controller.signMessage({
+                    message,
+                    signingPayloadKind: 'eip712',
+                })
+            ).rejects.toMatchObject({
+                code: -32602,
+                message: expect.stringContaining(error),
+            })
+            expect(setMessageSpy).not.toHaveBeenCalled()
+        })
+
+        it('rejects a string with eip712', async () => {
+            const { controller } = await createSignMessageController()
+
+            await expect(
+                controller.signMessage({
+                    message: 'hello',
+                    signingPayloadKind: 'eip712',
+                })
+            ).rejects.toThrow('eip712 needs typed data')
+        })
+
+        it('rejects a hashingSchemeVersion with eip712', async () => {
+            const { controller } = await createSignMessageController()
+
+            await expect(
+                controller.signMessage({
+                    message: topologyTypedData(),
+                    signingPayloadKind: 'eip712',
+                    hashingSchemeVersion: 'HASHING_SCHEME_VERSION_V2',
+                })
+            ).rejects.toThrow(
+                'needs a signingPayloadKind of canton-prepared-transaction'
+            )
         })
     })
 

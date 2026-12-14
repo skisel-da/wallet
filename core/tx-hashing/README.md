@@ -59,6 +59,30 @@ const multiHash = await computeTopologyMultiHash(
 // compare with generateTopologyResponse.multiHash, then sign it
 ```
 
+## `signMessage` typed data (`eip712`)
+
+`signMessage` describes Canton operations with EIP-712's type system, but signs each under its own Canton rule, never under EIP-712's digest. The only operation so far is `CantonTopologyTransactions` (draft):
+
+- `cantonTopologyTransactionsTypedData(topologyTxs)` builds its typed data from topology transactions in base64 or bytes, as a dApp sends it.
+- `topologyTransactionsFromTypedData(typedData)` checks the standard `types` and `domain`, and returns the transactions in base64. It throws `TxHashingError` (`INVALID_VALUE` or `INVALID_HEX`) otherwise.
+- `hashCantonTypedData(typedData)` resolves to the hash a wallet signs: for `CantonTopologyTransactions`, the multi-hash above.
+
+```typescript
+import {
+    cantonTopologyTransactionsTypedData,
+    hashCantonTypedData,
+} from '@canton-network/core-tx-hashing'
+
+const message = cantonTopologyTransactionsTypedData(
+    generateTopologyResponse.topologyTransactions
+)
+await provider.request({
+    method: 'signMessage',
+    params: { message, signingPayloadKind: 'eip712' },
+})
+// the signature is over await hashCantonTypedData(message), the multi-hash
+```
+
 ## Errors
 
 Every refusal rejects the promise with a `TxHashingError`, whose `code` is one of the codes below.

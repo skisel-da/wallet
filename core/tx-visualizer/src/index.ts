@@ -11,6 +11,11 @@ import {
 
 import { fromBase64 } from './utils.ts'
 export {
+    summarizeTopologyTransaction,
+    type TopologyHostingParticipant,
+    type TopologyTransactionSummary,
+} from './topology.ts'
+export {
     decodeUnknownFields,
     type RawFields,
     type RawValue,

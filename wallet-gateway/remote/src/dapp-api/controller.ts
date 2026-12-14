@@ -10,7 +10,14 @@ import {
     isValidPostEndpoint,
 } from '@canton-network/core-ledger-client'
 import { providerErrors, rpcErrors } from '@canton-network/core-rpc-errors'
-import { decodePreparedTransaction } from '@canton-network/core-tx-visualizer'
+import {
+    CANTON_TOPOLOGY_TRANSACTIONS,
+    topologyTransactionsFromTypedData,
+} from '@canton-network/core-tx-hashing'
+import {
+    decodePreparedTransaction,
+    decodeTopologyTransaction,
+} from '@canton-network/core-tx-visualizer'
 import {
     assertIsConnected,
     type AuthContext,
@@ -126,9 +133,32 @@ export const dappController = ({
                 )
                 return transaction
             }
+            case 'eip712': {
+                assertNoHashingSchemeVersion(params)
+                if (typeof message === 'string') {
+                    throw rpcErrors.invalidParams(
+                        'A signingPayloadKind of eip712 needs typed data'
+                    )
+                }
+                if (message.primaryType !== CANTON_TOPOLOGY_TRANSACTIONS) {
+                    throw rpcErrors.invalidParams(
+                        `Unsupported eip712 primaryType: ${message.primaryType}`
+                    )
+                }
+                // Refuses non-standard types or domain, and transactions that do not decode
+                assertDecodes(
+                    () =>
+                        topologyTransactionsFromTypedData(message).forEach(
+                            (topologyTx) =>
+                                decodeTopologyTransaction(topologyTx)
+                        ),
+                    `${CANTON_TOPOLOGY_TRANSACTIONS} typed data`
+                )
+                return message
+            }
             default:
                 throw rpcErrors.invalidParams(
-                    `Unsupported signingPayloadKind: ${signingPayloadKind}`
+                    `Unsupported signingPayloadKind: ${String(signingPayloadKind satisfies never)}`
                 )
         }
     }
@@ -575,9 +605,7 @@ export const dappController = ({
                 partyId: wallet.partyId,
                 publicKey: wallet.publicKey,
                 message,
-                // Validated above: the only kind implemented so far
-                ...(params.signingPayloadKind ===
-                    'canton-prepared-transaction' && {
+                ...(params.signingPayloadKind && {
                     signingPayloadKind: params.signingPayloadKind,
                 }),
                 ...(params.hashingSchemeVersion && {

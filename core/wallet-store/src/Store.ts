@@ -145,7 +145,15 @@ export interface ListTransactionsOptions {
 
 export type MessageRawKind = 'regular' | 'self-issued-token'
 
-export type SigningPayloadKind = 'canton-prepared-transaction'
+export type SigningPayloadKind = 'canton-prepared-transaction' | 'eip712'
+
+/** EIP-712 typed data whose primaryType names a Canton operation, as signMessage takes it with the eip712 kind */
+export interface MessageTypedData {
+    types: Record<string, { name: string; type: string }[]>
+    primaryType: string
+    domain: Record<string, unknown>
+    message: Record<string, unknown>
+}
 
 /** The hashing scheme a prepared transaction was hashed under, as a prepare response names it */
 export type MessageHashingSchemeVersion =
@@ -160,7 +168,7 @@ export interface MessageRaw {
     userId: string
     partyId: PartyId
     publicKey: string
-    message: string
+    message: string | MessageTypedData
     signingPayloadKind?: SigningPayloadKind
     hashingSchemeVersion?: MessageHashingSchemeVersion
     origin: string | null

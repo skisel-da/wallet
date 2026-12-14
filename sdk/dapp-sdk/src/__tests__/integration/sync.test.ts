@@ -578,6 +578,26 @@ describe('dApp SDK - sync', () => {
                     hashingSchemeVersion: 'HASHING_SCHEME_VERSION_V3',
                 },
             ],
+            [
+                'CantonTopologyTransactions typed data',
+                {
+                    message: {
+                        types: {
+                            EIP712Domain: [
+                                { name: 'name', type: 'string' },
+                                { name: 'version', type: 'string' },
+                            ],
+                            CantonTopologyTransactions: [
+                                { name: 'transactions', type: 'bytes[]' },
+                            ],
+                        },
+                        primaryType: 'CantonTopologyTransactions',
+                        domain: { name: 'Canton', version: '1' },
+                        message: { transactions: ['0x0a2c', '0x0a31'] },
+                    },
+                    signingPayloadKind: 'eip712',
+                },
+            ],
         ]
 
         // TODO make it sdk.signMessage(params) once it's added to SDK

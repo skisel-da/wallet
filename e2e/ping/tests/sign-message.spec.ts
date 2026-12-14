@@ -88,3 +88,31 @@ test('dApp: sign a prepared transaction without submitting it', async ({
         ).toContainText('"verified": true')
     })
 })
+
+test('dApp: sign topology transactions as CantonTopologyTransactions typed data', async ({
+    page: dappPage,
+}) => {
+    await wg.approveSignMessage(
+        () =>
+            dappPage
+                .getByRole('button', { name: 'sign topology transactions' })
+                .click(),
+        {
+            review: async (signMessagePage) => {
+                await expect(
+                    signMessagePage.getByText('Party to participant'),
+                    'the wallet should show the topology transactions it decoded'
+                ).toBeVisible()
+            },
+        }
+    )
+
+    await test.step('the dApp verifies the signature over its own multi-hash of the transactions', async () => {
+        const result = signedWithoutSubmitting(dappPage)
+        await expect(result).toContainText('"signingPayloadKind": "eip712"')
+        await expect(
+            result,
+            "the signature should verify against the party's key, over the multi-hash the participant also computed"
+        ).toContainText('"verified": true')
+    })
+})

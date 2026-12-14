@@ -2,6 +2,15 @@
 // SPDX-License-Identifier: Apache-2.0
 
 export { Converter } from './converter.ts'
+export {
+    CANTON_EIP712_DOMAIN,
+    CANTON_TOPOLOGY_TRANSACTIONS,
+    CANTON_TOPOLOGY_TRANSACTIONS_TYPES,
+    cantonTopologyTransactionsTypedData,
+    type Eip712TypedData,
+    hashCantonTypedData,
+    topologyTransactionsFromTypedData,
+} from './eip712.ts'
 export { TxHashingError, type TxHashingErrorCode } from './errors.ts'
 export {
     computePreparedTransactionHash,

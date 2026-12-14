@@ -1314,10 +1314,50 @@ implementations.forEach(([name, StoreImpl]) => {
 
             const stored = await store.getMessageRaw('msg-prepared')
             expect(stored?.message).toBe('cHJlcGFyZWQ=')
-            expect(stored?.signingPayloadKind).toBe('canton-prepared-transaction')
+            expect(stored?.signingPayloadKind).toBe(
+                'canton-prepared-transaction'
+            )
             expect(stored?.hashingSchemeVersion).toBe(
                 'HASHING_SCHEME_VERSION_V3'
             )
+            expect(stored?.signature).toBe('sig')
+        })
+
+        test('should keep a typed message set and its signingPayloadKind', async () => {
+            const message: MessageRaw = {
+                id: 'msg-topology',
+                kind: 'regular',
+                status: 'pending',
+                userId: authContextMock.userId,
+                partyId: 'party1',
+                publicKey: 'pk',
+                message: {
+                    types: {
+                        EIP712Domain: [
+                            { name: 'name', type: 'string' },
+                            { name: 'version', type: 'string' },
+                        ],
+                        CantonTopologyTransactions: [
+                            { name: 'transactions', type: 'bytes[]' },
+                        ],
+                    },
+                    primaryType: 'CantonTopologyTransactions',
+                    domain: { name: 'Canton', version: '1' },
+                    message: { transactions: ['0x7478', '0x7479'] },
+                },
+                signingPayloadKind: 'eip712',
+                origin: null,
+                createdAt: new Date('2026-01-01T00:00:00.000Z'),
+            }
+
+            await store.setMessageRaw(message)
+            await store.setMessageRawStatus('msg-topology', 'signed', {
+                signature: 'sig',
+            })
+
+            const stored = await store.getMessageRaw('msg-topology')
+            expect(stored?.message).toEqual(message.message)
+            expect(stored?.signingPayloadKind).toBe('eip712')
             expect(stored?.signature).toBe('sig')
         })
 

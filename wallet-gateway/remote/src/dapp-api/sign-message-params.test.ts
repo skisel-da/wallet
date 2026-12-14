@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { rpcErrors } from '@canton-network/core-rpc-errors'
+import { cantonTopologyTransactionsTypedData } from '@canton-network/core-tx-hashing'
 import type { JsonRpcResponse } from '@canton-network/core-types'
 import type { Request, Response } from 'express'
 import { pino } from 'pino'
@@ -10,7 +11,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { jsonRpcHandler } from '../middleware/jsonRpcHandler.ts'
 import { paramSchemas } from './rpc-gen/schemas.ts'
-import type { SignMessageParams, SignMessageResult } from './rpc-gen/typings.ts'
+import type {
+    SignMessageParams,
+    SignMessageResult,
+    TypedData,
+} from './rpc-gen/typings.ts'
+
+const topologyTypedData = cantonTopologyTransactionsTypedData([
+    'CgMyLjE=',
+    'CgMyLjI=',
+]) as TypedData
 
 // signMessage's params as the Wallet Gateway receives them over JSON-RPC:
 // validated against the generated schema of the dApp API, then handed to the controller.
@@ -63,6 +73,21 @@ describe('signMessage over JSON-RPC', () => {
                 hashingSchemeVersion: 'HASHING_SCHEME_VERSION_V3',
             },
         ],
+        [
+            'CantonTopologyTransactions typed data',
+            { message: topologyTypedData, signingPayloadKind: 'eip712' },
+        ],
+        [
+            'typed data with values the types do not name',
+            {
+                message: {
+                    ...topologyTypedData,
+                    domain: { name: 'Canton', version: '1', chainId: 1 },
+                    message: { transactions: ['0x00'], note: { a: [1] } },
+                },
+                signingPayloadKind: 'eip712',
+            },
+        ],
     ])('passes %s to the controller unchanged', async (_, params) => {
         const response = await call(params)
 
@@ -85,6 +110,30 @@ describe('signMessage over JSON-RPC', () => {
         ],
         ['a message that is neither text nor typed data', { message: 42 }],
         ['an unknown property', { message: 'hello', messageType: 'text' }],
+        [
+            'typed data without a primaryType',
+            {
+                message: { ...topologyTypedData, primaryType: undefined },
+                signingPayloadKind: 'eip712',
+            },
+        ],
+        [
+            'typed data whose type has a field without a type',
+            {
+                message: {
+                    ...topologyTypedData,
+                    types: { CantonTopologyTransactions: [{ name: 'x' }] },
+                },
+                signingPayloadKind: 'eip712',
+            },
+        ],
+        [
+            'typed data with an unknown property',
+            {
+                message: { ...topologyTypedData, salt: '0x00' },
+                signingPayloadKind: 'eip712',
+            },
+        ],
     ])(
         'rejects %s with invalidParams before the controller',
         async (_, params) => {

@@ -1,16 +1,23 @@
 // Copyright (c) 2025-2026 Digital Asset (Switzerland) GmbH and/or its affiliates. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 
+import { topologyTransactionsFromTypedData } from '@canton-network/core-tx-hashing'
 import {
+    decodeTopologyTransaction,
     type ParsedTransactionInfo,
     parsePreparedTransaction,
+    summarizeTopologyTransaction,
+    type TopologyTransactionSummary,
 } from '@canton-network/core-tx-visualizer'
 import {
     BaseElement,
     handleErrorToast,
     toRelHref,
 } from '@canton-network/core-wallet-ui-components'
-import type { GetSignMessageStatusResult } from '@canton-network/core-wallet-user-rpc-client'
+import type {
+    GetSignMessageStatusResult,
+    Message,
+} from '@canton-network/core-wallet-user-rpc-client'
 import { html, nothing } from 'lit'
 import { customElement, state } from 'lit/decorators.js'
 
@@ -30,6 +37,7 @@ export class UserUiSignMessage extends BaseElement {
     @state() accessor message = ''
     @state() accessor signingPayloadKind: string | null = null
     @state() accessor parsed: ParsedTransactionInfo | null = null
+    @state() accessor topologySummaries: TopologyTransactionSummary[] = []
     @state() accessor origin: string | null = null
     @state() accessor status = ''
     @state() accessor externalTxId: string | null = null
@@ -103,17 +111,13 @@ export class UserUiSignMessage extends BaseElement {
                 params: { messageId: this.messageId },
             })
             const { message, signingPayloadKind } = result.message
-            if (typeof message === 'string') {
-                this.signingPayloadKind = signingPayloadKind ?? null
-                this.message = message
-                this.decodeMessage(message, signingPayloadKind)
-                this.origin = result.message.origin ?? null
-                this.status = result.message.status
-                this.externalTxId = result.message.externalTxId ?? null
-                this.failureReason = result.message.failureReason ?? null
-            } else {
-                this.loadError = 'Message type is not supported.'
-            }
+            this.signingPayloadKind = signingPayloadKind ?? null
+            this.message = typeof message === 'string' ? message : ''
+            this.decodeMessage(message, signingPayloadKind)
+            this.origin = result.message.origin ?? null
+            this.status = result.message.status
+            this.externalTxId = result.message.externalTxId ?? null
+            this.failureReason = result.message.failureReason ?? null
         } catch (err) {
             console.error(err)
             // Most common case: messageId doesn't exist anymore / was deleted
@@ -124,13 +128,34 @@ export class UserUiSignMessage extends BaseElement {
     }
 
     private decodeMessage(
-        message: string,
+        message: Message,
         signingPayloadKind: string | undefined
     ) {
         this.parsed = null
-        if (signingPayloadKind !== 'canton-prepared-transaction') return
+        this.topologySummaries = []
+        // Shows only what the wallet decodes itself, never a description the dApp sent
         try {
-            this.parsed = parsePreparedTransaction(message)
+            if (signingPayloadKind === undefined) {
+                if (typeof message !== 'string') {
+                    this.loadError = 'Message type is not supported.'
+                }
+            } else if (signingPayloadKind === 'canton-prepared-transaction') {
+                if (typeof message !== 'string') {
+                    throw new Error('Expected a base64 prepared transaction')
+                }
+                this.parsed = parsePreparedTransaction(message)
+            } else if (signingPayloadKind === 'eip712') {
+                if (typeof message === 'string') {
+                    throw new Error('Expected typed data')
+                }
+                this.topologySummaries = topologyTransactionsFromTypedData(
+                    message
+                ).map((topologyTx) =>
+                    summarizeTopologyTransaction(
+                        decodeTopologyTransaction(topologyTx)
+                    )
+                )
+            }
         } catch (err) {
             console.error(err)
             this.loadError = 'Message could not be decoded.'
@@ -308,6 +333,7 @@ export class UserUiSignMessage extends BaseElement {
                 .message=${this.message}
                 .signingPayloadKind=${this.signingPayloadKind}
                 .parsed=${this.parsed}
+                .topologySummaries=${this.topologySummaries}
                 .status=${this.status}
                 .origin=${this.origin}
                 .externalTxId=${this.externalTxId}

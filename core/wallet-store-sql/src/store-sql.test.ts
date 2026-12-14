@@ -1566,7 +1566,7 @@ implementations.forEach(([name, StoreImpl]) => {
             expect(await store.getMessageRaw('msg-1')).toBeUndefined()
         })
 
-        test('should round-trip a typed message, its signingPayloadKind and its hashing scheme', async () => {
+        test('should round-trip typed messages, their signingPayloadKind and hashing scheme', async () => {
             const store = new StoreImpl(db, authContextMock)
             await store.addIdp(idp)
             await store.addNetwork(network)
@@ -1577,6 +1577,32 @@ implementations.forEach(([name, StoreImpl]) => {
                 accessToken: 'test-access-token',
             })
 
+            const typedMessage = {
+                types: {
+                    EIP712Domain: [
+                        { name: 'name', type: 'string' },
+                        { name: 'version', type: 'string' },
+                    ],
+                    CantonTopologyTransactions: [
+                        { name: 'transactions', type: 'bytes[]' },
+                    ],
+                },
+                primaryType: 'CantonTopologyTransactions',
+                domain: { name: 'Canton', version: '1' },
+                message: { transactions: ['0x7478', '0x7479'] },
+            }
+            await store.setMessageRaw({
+                id: 'msg-topology',
+                kind: 'regular',
+                status: 'pending',
+                userId: authContextMock.userId,
+                partyId: 'party-msg',
+                publicKey: 'publicKey',
+                message: typedMessage,
+                signingPayloadKind: 'eip712',
+                origin: null,
+                createdAt: new Date('2026-03-01T10:00:00.000Z'),
+            })
             await store.setMessageRaw({
                 id: 'msg-prepared',
                 kind: 'regular',
@@ -1590,17 +1616,23 @@ implementations.forEach(([name, StoreImpl]) => {
                 origin: null,
                 createdAt: new Date('2026-03-01T10:00:00.000Z'),
             })
-            await store.setMessageRawStatus('msg-prepared', 'signed', {
+            await store.setMessageRawStatus('msg-topology', 'signed', {
                 signature: 'signature-bytes',
             })
 
+            const topology = await store.getMessageRaw('msg-topology')
+            expect(topology?.message).toEqual(typedMessage)
+            expect(topology?.signingPayloadKind).toBe('eip712')
+            expect(topology?.signature).toBe('signature-bytes')
+
             const prepared = await store.getMessageRaw('msg-prepared')
             expect(prepared?.message).toBe('cHJlcGFyZWQ=')
-            expect(prepared?.signingPayloadKind).toBe('canton-prepared-transaction')
+            expect(prepared?.signingPayloadKind).toBe(
+                'canton-prepared-transaction'
+            )
             expect(prepared?.hashingSchemeVersion).toBe(
                 'HASHING_SCHEME_VERSION_V3'
             )
-            expect(prepared?.signature).toBe('signature-bytes')
         })
 
         test('should keep externalTxId across status updates and persist failureReason', async () => {

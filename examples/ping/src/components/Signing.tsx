@@ -8,6 +8,7 @@ import { ErrorContext } from '../ErrorContext.ts'
 import {
     type SignedWithoutSubmitting,
     signPreparedPing,
+    signTopologyTransactions,
 } from '../signing/sign-without-submitting.ts'
 import { prettyjson } from '../utils.ts'
 
@@ -114,6 +115,14 @@ export function Signing(props: {
                         onClick={() => signWithoutSubmitting(signPreparedPing)}
                     >
                         sign a prepared Ping
+                    </button>
+                    <button
+                        disabled={loading || !props.primaryWallet}
+                        onClick={() =>
+                            signWithoutSubmitting(signTopologyTransactions)
+                        }
+                    >
+                        sign topology transactions
                     </button>
                 </div>
 

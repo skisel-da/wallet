@@ -3275,6 +3275,9 @@ importers:
       '@canton-network/core-signing-store-sql':
         specifier: 'workspace:'
         version: link:../../core/signing-store-sql
+      '@canton-network/core-tx-hashing':
+        specifier: 'workspace:'
+        version: link:../../core/tx-hashing
       '@canton-network/core-tx-visualizer':
         specifier: 'workspace:'
         version: link:../../core/tx-visualizer
